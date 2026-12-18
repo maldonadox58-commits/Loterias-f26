@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
+        with: { gradle-version: '8.13' }
       - name: Copiar la app dentro de la APK
         run: |
           mkdir -p android/app/src/main/assets/www
@@ -31,6 +31,25 @@ jobs:
           REPO=${GITHUB_REPOSITORY#*/}
           gradle assembleRelease -PAPP_URL="https://${OWNER}.github.io/${REPO}/" -PVERSION_CODE=${{ github.run_number }}
           cp app/build/outputs/apk/release/app-release.apk $RUNNER_TEMP/Loterias-F26.apk
+      - name: Armar paquete para Google Play (.aab)
+        working-directory: android
+        env:
+          UP_B64: ${{ secrets.UPLOAD_KEYSTORE_B64 }}
+          UP_PASS: ${{ secrets.UPLOAD_KEYSTORE_PASS }}
+        run: |
+          # Solo se arma si la llave de subida privada está en los secretos (nunca con la llave de prueba).
+          if [ -z "$UP_B64" ]; then echo "Sin llave de subida: no se arma el .aab"; exit 0; fi
+          echo "$UP_B64" | tr -d ' \n\r' | base64 -d > $RUNNER_TEMP/subida.jks
+          KS_PATH=$RUNNER_TEMP/subida.jks KS_PASS="$UP_PASS" gradle bundleRelease -PVERSION_CODE=${{ github.run_number }}
+          cp app/build/outputs/bundle/release/app-release.aab $RUNNER_TEMP/Loterias-F26-play.aab
+          rm -f $RUNNER_TEMP/subida.jks
+      - name: Guardar paquete de Google Play
+        uses: actions/upload-artifact@v4
+        with:
+          name: Loterias-F26-play
+          path: ${{ runner.temp }}/Loterias-F26-play.aab
+          if-no-files-found: ignore
+          retention-days: 90
       - name: Armar versión personal (con las rutas del secreto)
         working-directory: android
         env:

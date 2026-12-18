@@ -13,6 +13,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -40,7 +42,6 @@ public class MainActivity extends Activity {
         s.setDatabaseEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setAllowFileAccess(true);
-        s.setAllowUniversalAccessFromFileURLs(true);
         web.addJavascriptInterface(new Puente(), "F26Android");
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel c = new NotificationChannel("alarmas", "Alarmas de activación", NotificationManager.IMPORTANCE_HIGH);
@@ -62,7 +63,26 @@ public class MainActivity extends Activity {
                 if (r.isForMainFrame()) v.loadDataWithBaseURL(URL, OFFLINE, "text/html", "utf-8", null);
             }
         });
-        setContentView(web);
+        // Android 15+ dibuja detrás de las barras: se deja el margen de las barras en verde.
+        FrameLayout marco = new FrameLayout(this);
+        marco.setBackgroundColor(Color.parseColor("#0e7a52"));
+        marco.addView(web);
+        marco.setOnApplyWindowInsetsListener((vista, ins) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                vista.setPadding(i.left, i.top, i.right, i.bottom);
+            } else {
+                vista.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
+            }
+            return ins;
+        });
+        setContentView(marco);
+        // Android 16 ya no llama onBackPressed: se usa el nuevo aviso de "atrás".
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                () -> { if (web.canGoBack()) web.goBack(); else finish(); });
+        }
         if (b != null) web.restoreState(b); else web.loadUrl(URL);
     }
 
