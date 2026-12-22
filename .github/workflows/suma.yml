@@ -1,0 +1,31 @@
+name: Armar F-26 Suma
+on:
+  push:
+    paths: ['suma/**', '.github/workflows/suma.yml']
+  workflow_dispatch:
+jobs:
+  suma:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.13' }
+      - name: Armar APK de seguimiento
+        working-directory: android
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          mkdir -p app/src/main/assets/www
+          cp ../suma/index.html app/src/main/assets/www/index.html
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > $RUNNER_TEMP/f26.jks; export KS_PATH=$RUNNER_TEMP/f26.jks
+          else export KS_PATH=$PWD/firma/prueba.jks KS_PASS=f26prueba; fi
+          gradle assembleRelease -PAPP_ID=com.f26.suma -PAPP_NAME="F-26 Suma" -PVERSION_CODE=${{ github.run_number }}
+          cp app/build/outputs/apk/release/app-release.apk $RUNNER_TEMP/F26-Suma.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: F26-Suma
+          path: ${{ runner.temp }}/F26-Suma.apk
+          retention-days: 90

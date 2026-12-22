@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F-26 Suma</title>
+<style>
+:root{--bg:#eef2f0;--card:#fff;--ink:#10221c;--mut:#5b6b65;--g:#0e7a52;--g2:#e3f1ea;--gold:#f2b705;--red:#c2410c;--line:#dde5e1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:auto;padding:16px 14px 40px}
+h1{font-size:26px;line-height:1.1;margin:4px 0 2px}h1 b{color:var(--g)}
+.sub{color:var(--mut);font-size:14px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 14px}
+.label{font-size:13px;font-weight:700;color:var(--mut);margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em}
+.pair{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ball{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:26px;background:var(--gold);color:#10221c;box-shadow:inset 0 -4px 0 rgba(0,0,0,.12)}
+.ball.sm{width:38px;height:38px;font-size:16px;background:#fff7d6;box-shadow:none;border:1px solid #f0dc8a}
+.math{color:var(--mut);font-size:15px}
+.estado{margin-top:10px;padding:10px 12px;border-radius:12px;font-weight:600;background:var(--g2);color:var(--g)}
+.estado.esp{background:#fff4e5;color:#9a5b00}.estado.no{background:#f1f3f2;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:center}
+th{font-size:12px;color:var(--mut);font-weight:600}td:first-child,th:first-child{text-align:left}
+td span{display:inline-block;min-width:24px;padding:1px 3px;border-radius:6px}
+td span.hit{background:var(--g);color:#fff;font-weight:700}td span.rep{background:var(--red);color:#fff;font-weight:700}
+.pend{color:#b0bab6}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat{background:var(--g2);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:24px;color:var(--g)}.stat small{color:var(--mut);font-size:12px}
+.bar{display:grid;grid-template-columns:5.2em 1fr 6.6em;gap:8px;align-items:center;margin:7px 0;font-size:14px}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--line);position:relative;overflow:hidden}
+.bar i em{position:absolute;inset:0 auto 0 0;background:var(--g)}.bar i u{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--red)}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.seg button,.btn{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 12px;min-height:40px;color:var(--ink)}
+.seg button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.btn{background:var(--g);color:#fff;border-color:var(--g);font-weight:600}
+.note{color:var(--mut);font-size:13px;margin:8px 0 0}
+.wk{display:grid;grid-template-columns:5.4em 2.2em 4.6em 1fr;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.wk .ok{color:var(--g);font-weight:600}.wk .x{color:var(--mut)}
+input.k{font:inherit;font-size:22px;font-weight:800;width:4.2em;padding:6px 10px;border:2px solid var(--g);border-radius:12px;text-align:center}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+#sync{font-size:12px;color:var(--mut)}
+</style></head><body><main>
+<div class="top"><div><h1>F-26 <b>Suma</b></h1><p class="sub" id="regla">Seguimiento del N3 de Gana Más del viernes</p></div>
+<button class="btn" id="b-k" type="button">Ajuste</button></div>
+<div id="cfg" class="card" hidden><p class="label">¿Cuánto se le suma al N3?</p>
+<div class="pair"><input class="k" id="k" inputmode="numeric" maxlength="2" aria-label="Número a sumar"><button class="btn" id="b-guardar" type="button">Guardar</button></div>
+<p class="note">Se usan los últimos 2 dígitos del resultado, al derecho y al revés (ej.: 99 + 46 = 145 → 45 y 54). Se vigila de sábado a martes en Real, Gana Más, Nacional y Leidsa.</p></div>
+<div id="app"><div class="card"><p class="note">Cargando resultados…</p></div></div>
+<p id="sync"></p>
+</main>
+<script>
+{
+const DATOS="https://raw.githubusercontent.com/maldonadox58-commits/Loterias-f26/main/data/";
+const LOTS=[["real","Real","12:55 p. m."],["gm","Gana Más","2:30 p. m."],["ld","Leidsa","8:55 p. m."],["nn","Nacional","9:00 p. m."]];
+const DIAS=["dom","lun","mar","mié","jue","vie","sáb"];
+const MES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const p2=n=>String(n).padStart(2,"0"), rev=n=>+p2(n).split("").reverse().join("");
+const get=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let K=get("suma-k",null), rango=get("suma-rango","2026"), db=new Map(), hist=null;
+const hoyRD=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santo_Domingo"}).format(new Date());
+const sh=(d,k)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+k);return x.toISOString().slice(0,10)};
+const dow=d=>new Date(d+"T12:00:00Z").getUTCDay();
+const fmt=d=>{const x=new Date(d+"T12:00:00Z");return `${DIAS[x.getUTCDay()]} ${x.getUTCDate()} ${MES[x.getUTCMonth()]}`};
+const fmtA=d=>fmt(d)+" "+d.slice(0,4);
+const g=(l,d)=>db.get(l+"_"+d);
+const h12=t=>{let h=t.getHours(),m=p2(t.getMinutes());const ap=h>=12?"p. m.":"a. m.";return `${h%12||12}:${m} ${ap}`};
+
+function semana(vie){
+  const n=g("gm",vie); if(!n)return null;
+  const s=n[2]+K, y=s%100, nums=rev(y)===y?[y]:[y,rev(y)], hoy=hoyRD();
+  const dias=[1,2,3,4].map(k=>sh(vie,k));
+  let primero=null,completos=0,pend=false;const porLot={},porDia={};
+  dias.forEach((d,i)=>LOTS.forEach(([l])=>{const w=g(l,d);
+    if(!w){if(d>=hoy)pend=true;return}completos++;
+    const x=w.filter(v=>nums.includes(v));
+    if(x.length){porLot[l]=1;porDia[i]=1;if(!primero)primero={d,l,v:x[0]}}}));
+  let rep=null;
+  if(primero){const d2=sh(primero.d,1),vals=[];let tiene=false;
+    LOTS.forEach(([l])=>{const w=g(l,d2);if(w){tiene=true;w.forEach(v=>{if(v===primero.v)vals.push(l)})}});
+    rep={d:d2,tiene,lots:vals}}
+  return {vie,n3:n[2],s,nums,dias,primero,completos,pend:!primero&&pend,porLot,porDia,rep};
+}
+function viernes(){const out=[];let d=hoyRD();while(dow(d)!==5)d=sh(d,-1);
+  for(let i=0;i<500;i++){if(d<"2018-04-01")break;out.push(d);d=sh(d,-7)}return out}
+
+function render(){
+  const el=document.getElementById("app");
+  document.getElementById("regla").textContent=K==null?"Primero diga cuánto sumar":`N3 de Gana Más del viernes + ${K} · sáb a mar`;
+  if(K==null){document.getElementById("cfg").hidden=false;el.innerHTML="";return}
+  const todas=viernes().map(semana).filter(Boolean);
+  if(!todas.length){el.innerHTML=`<div class="card"><p class="note">Sin datos todavía.</p></div>`;return}
+  const w=todas[0];
+  // ---- esta semana
+  const st=w.primero?`<div class="estado">Salió el ${p2(w.primero.v)} en ${LOTS.find(x=>x[0]===w.primero.l)[1]} · ${fmt(w.primero.d)}</div>`
+    : w.pend?`<div class="estado esp">Vigilando hasta el ${fmt(w.dias[3])}</div>`:`<div class="estado no">No salió esta semana</div>`;
+  const repTxt=w.rep?(w.rep.lots.length?`<p class="note"><b style="color:var(--red)">Se repitió el ${p2(w.primero.v)}</b> al día siguiente (${fmt(w.rep.d)}) en ${w.rep.lots.map(l=>LOTS.find(x=>x[0]===l)[1]).join(", ")}.</p>`
+    : w.rep.tiene?`<p class="note">No se repitió el ${fmt(w.rep.d)}.</p>`:`<p class="note">Vigilar repetición del ${p2(w.primero.v)} el ${fmt(w.rep.d)}.</p>`):"";
+  const diasT=w.primero&&!w.dias.includes(w.rep.d)?[...w.dias,w.rep.d]:w.dias;
+  const tabla=`<table><thead><tr><th>Día</th>${LOTS.map(([,n,h])=>`<th>${n}<br>${h.replace(" p. m.","")}</th>`).join("")}</tr></thead><tbody>${
+    diasT.map(d=>`<tr><td>${fmt(d)}</td>${LOTS.map(([l])=>{const r=g(l,d);
+      if(!r)return `<td class="pend">${d>=hoyRD()?"…":"—"}</td>`;
+      return `<td>${r.map(v=>{const c=w.primero&&d===w.rep?.d&&v===w.primero.v?"rep":w.nums.includes(v)&&d<=w.dias[3]?"hit":"";return `<span class="${c}">${p2(v)}</span>`}).join(" ")}</td>`}).join("")}</tr>`).join("")}</tbody></table>`;
+  // ---- estadística
+  const desde=rango==="2026"?"2026-01-01":rango==="6m"?sh(hoyRD(),-183):"2018-01-01";
+  const comp=todas.filter(x=>x.vie>=desde&&x.completos===16);
+  const n=comp.length,ac=comp.filter(x=>x.primero).length;
+  const az=n?comp.reduce((a,x)=>a+1-Math.pow(.97,16*x.nums.length),0)/n:0;
+  const azL=n?comp.reduce((a,x)=>a+1-Math.pow(.97,4*x.nums.length),0)/n:0;
+  const conRep=comp.filter(x=>x.rep&&x.rep.tiene),rp=conRep.filter(x=>x.rep.lots.length).length;
+  const bar=(t,h,tot,e)=>`<div class="bar"><span>${t}</span><i><em style="width:${tot?100*h/tot:0}%"></em><u style="left:${100*e}%"></u></i><span>${h}/${tot} · ${tot?Math.round(100*h/tot):0} %</span></div>`;
+  el.innerHTML=`
+  <div class="card"><p class="label">Esta semana · ${fmt(w.vie)}</p>
+    <div class="pair"><span class="math">N3 <b>${p2(w.n3)}</b> + ${K} = ${w.s} →</span>${w.nums.map(v=>`<span class="ball">${p2(v)}</span>`).join("")}</div>
+    ${st}${repTxt}<div style="overflow-x:auto;margin-top:10px">${tabla}</div>
+    <p class="note"><span style="background:var(--g);color:#fff;padding:0 4px;border-radius:4px">verde</span> = salió · <span style="background:var(--red);color:#fff;padding:0 4px;border-radius:4px">rojo</span> = se repitió al día siguiente</p></div>
+  <div class="card"><p class="label">¿Cómo va?</p>
+    <div class="seg">${[["2026","Este año"],["6m","6 meses"],["todo","Desde 2018"]].map(([k,t])=>`<button type="button" data-r="${k}" class="${k===rango?"on":""}">${t}</button>`).join("")}</div>
+    <div class="stats"><div class="stat"><b>${n?Math.round(100*ac/n):0} %</b><small>salió (${ac} de ${n})</small></div>
+      <div class="stat"><b>${Math.round(100*az)} %</b><small>daría el azar</small></div>
+      <div class="stat"><b>${conRep.length?Math.round(100*rp/conRep.length):0} %</b><small>se repitió al otro día (${rp}/${conRep.length}) · azar ~${Math.round(100*(1-Math.pow(.97,4)))} %</small></div></div>
+    <p class="label" style="margin-top:14px">Por lotería</p>${LOTS.map(([l,t])=>bar(t,comp.filter(x=>x.porLot[l]).length,n,azL)).join("")}
+    <p class="label" style="margin-top:14px">Por día</p>${["Sábado","Domingo","Lunes","Martes"].map((t,i)=>bar(t,comp.filter(x=>x.porDia[i]).length,n,1-Math.pow(.97,4*1.9))).join("")}
+    <p class="note">La raya roja marca lo que daría el puro azar. Solo cuentan las semanas con los 16 sorteos completos.</p></div>
+  <div class="card"><p class="label">Semanas</p>${todas.filter(x=>x.vie>=desde).slice(0,60).map(x=>`<div class="wk"><span>${fmt(x.vie)}</span><b>${p2(x.n3)}</b><span>${x.nums.map(p2).join(" / ")}</span>${
+      x.primero?`<span class="ok">✓ ${LOTS.find(z=>z[0]===x.primero.l)[1]} ${fmt(x.primero.d)}${x.rep&&x.rep.lots.length?" · repitió":""}</span>`:x.pend?`<span class="x">vigilando…</span>`:`<span class="x">no salió</span>`}</div>`).join("")}</div>`;
+  avisos(w);
+}
+function avisar(t,c){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}try{window.F26Android&&F26Android.notificar(t,c)}catch(e){}}
+function avisos(w){const vistos=get("suma-vistos",null),claves=[];
+  claves.push("act-"+w.vie+"-"+K);if(w.primero)claves.push("ok-"+w.vie+"-"+K);if(w.rep&&w.rep.lots.length)claves.push("rep-"+w.vie+"-"+K);
+  if(!Array.isArray(vistos)){put("suma-vistos",claves);return}
+  const nuevas=claves.filter(c=>!vistos.includes(c));
+  nuevas.forEach(c=>{if(c.startsWith("act"))avisar("🔔 Vigilar "+w.nums.map(p2).join(" y "),`Gana Más N3 ${p2(w.n3)} + ${K} · de sábado a martes`);
+    else if(c.startsWith("ok"))avisar("✓ Salió el "+p2(w.primero.v),`${LOTS.find(x=>x[0]===w.primero.l)[1]} · ${fmt(w.primero.d)}`);
+    else avisar("🔁 Se repitió el "+p2(w.primero.v),`al día siguiente, ${fmt(w.rep.d)}`)});
+  if(nuevas.length)put("suma-vistos",[...vistos,...nuevas].slice(-200))}
+
+async function bajar(u,fresco){const r=await fetch(fresco?u+"?t="+Date.now():u,{cache:fresco?"no-store":"default"});if(!r.ok)throw new Error(r.status);return r.json()}
+function meter(j,m){(j.draws||[]).forEach(v=>{if(v&&Array.isArray(v.n)&&v.n.length===3)m.set(v.lot+"_"+v.date,v.n.map(Number))});return m}
+async function traer(){
+  try{if(!hist)hist=meter(await bajar(DATOS+"historial.json",false),new Map());
+    db=meter(await bajar(DATOS+"hoy.json",true),new Map(hist));
+    document.getElementById("sync").textContent="Actualizado a las "+h12(new Date());render()}
+  catch(e){document.getElementById("sync").textContent="Sin conexión. Se reintenta en un minuto.";if(db.size)render()}}
+
+document.getElementById("b-k").addEventListener("click",()=>{const c=document.getElementById("cfg");c.hidden=!c.hidden;document.getElementById("k").value=K??""});
+document.getElementById("b-guardar").addEventListener("click",()=>{const v=parseInt(document.getElementById("k").value,10);
+  if(isNaN(v)||v<0||v>99)return;K=v;put("suma-k",K);put("suma-vistos",null);document.getElementById("cfg").hidden=true;render()});
+document.getElementById("app").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(b){rango=b.dataset.r;put("suma-rango",rango);render()}});
+traer();setInterval(()=>{if(!document.hidden)traer()},60000);
+}
+</script></body></html>
