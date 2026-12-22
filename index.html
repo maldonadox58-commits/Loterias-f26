@@ -542,12 +542,29 @@ const MODO=window.F26_RUTAS?"personal":"publico";
 const RUTAS0=window.F26_RUTAS||[];
 function cargarRutas(){try{const r=JSON.parse(localStorage.getItem(AKEY));if(Array.isArray(r))return r.filter(x=>(GRUPOS[x.src]||LOTS.some(l=>l.id===x.src))&&(GRUPOS[x.dst]||LOTS.some(l=>l.id===x.dst)))}catch(e){}return RUTAS0.map(x=>({...x}))}
 let rutas=cargarRutas();
-if(MODO==="personal"){const k=r=>r.src+r.o+"-"+r.dst+r.r;RUTAS0.forEach(x=>{if(!rutas.some(y=>k(y)===k(x)))rutas.push({...x})})}
+if(MODO==="personal"){const k=r=>r.tipo==='suma'?'s'+r.src+r.pos+r.dia+r.k+r.dst:r.src+r.o+"-"+r.dst+r.r;RUTAS0.forEach(x=>{if(!rutas.some(y=>k(y)===k(x)))rutas.push({...x})})}
 function guardarRutas(){try{localStorage.setItem(AKEY,JSON.stringify(rutas))}catch(e){}}
 const GRUPOS={gn:{n:"Gana Más o Nacional",l:["gm","nn"]},g4:{n:"Gana Más, Nacional, Leidsa o Real",l:["gm","nn","ld","real"]}};
 const shortName=id=>GRUPOS[id]?GRUPOS[id].n:lotName(id).replace("Leidsa Quiniela Palé","Leidsa").replace("Lotería ","").replace("Nacional Noche","Nacional");
 const lotsDe=id=>GRUPOS[id]?GRUPOS[id].l:[id];
+// Regla de suma (solo llega en la versión personal): N{pos} de {src} el día {dia} + {k}, últimos 2 dígitos al derecho y al revés.
+const DSEM=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const rev2=n=>+p2(n).split("").reverse().join("");
+function evalSuma(r,desde){
+  const now=rdNow(),out=[],T=lotsDe(r.dst).map(tl=>[tl,new Map(drawsFor(tl).filter(d=>!d.ex).map(d=>[d.date,d.n]))]);
+  drawsFor(r.src).forEach(d=>{if(d.ex||d.date<desde||new Date(d.date+"T12:00:00").getDay()!==r.dia)return;
+    const o=d.n[r.pos-1],y=(o+r.k)%100,nums=rev2(y)===y?[y]:[y,rev2(y)];
+    const rr={...r,o,r:nums.map(p2).join(" / "),nums};let hit=null,pend=false,dias=0,nd=0;
+    for(let k=1;k<=r.dias&&!hit;k++){const dd=shiftD(d.date,k);let alguno=false;
+      for(const [tl,m] of T){const w=m.get(dd);if(w){alguno=true;const x=w.find(v=>nums.includes(v));if(x!==undefined){hit={date:dd,n:w,lot:tl,v:x};break}}else if(dd>=now.date)pend=true}
+      if(alguno)dias++}
+    for(let k=1;k<=r.dias;k++)for(const [,m] of T)if(m.has(shiftD(d.date,k)))nd++;
+    out.push({r:rr,d:{...d,lot:r.src},hit,dias,nd,st:hit?"ok":pend?"act":"fail",fin:shiftD(d.date,r.dias)})});
+  return out.sort((a,b)=>b.d.date.localeCompare(a.d.date));
+}
+const nomRuta=r=>r.tipo==="suma"?`${shortName(r.src)} N${r.pos} del ${DSEM[r.dia]} + ${r.k} → ${shortName(r.dst)}`:`${shortName(r.src)} ${p2(r.o)} → ${shortName(r.dst)} ${p2(r.r)}`;
 function evalRuta(r,desde){
+  if(r.tipo==="suma")return evalSuma(r,desde);
   const now=rdNow(),out=[],porDia=new Map();
   lotsDe(r.src).forEach(sl=>drawsFor(sl).forEach(d=>{if(d.ex||d.date<desde||!d.n.includes(r.o))return;
     const v=porDia.get(d.date);if(!v||hourMin(sl)<hourMin(v.lot))porDia.set(d.date,{...d,lot:sl})}));
@@ -563,7 +580,7 @@ function evalRuta(r,desde){
 function alarmasRecientes(){const desde=shiftD(rdNow().date,-(Math.max(...rutas.map(r=>r.dias),3)+1));
   return rutas.flatMap(r=>evalRuta(r,desde)).filter(a=>a.st==="act"||(a.st==="ok"&&a.hit.date>=shiftD(rdNow().date,-1)))}
 function txtAlarma(a){const r=a.r;
-  return a.st==="ok"?`<b>Se cumplió</b> · ${shortName(a.hit.lot)} sacó ${p2(r.r)} el ${fmtDate(a.hit.date)}<small>Activó ${shortName(a.d.lot)} ${p2(r.o)} del ${fmtDate(a.d.date)}</small>`
+  return a.st==="ok"?`<b>Se cumplió</b> · ${shortName(a.hit.lot)} sacó ${p2(a.hit.v??r.r)} el ${fmtDate(a.hit.date)}<small>Activó ${shortName(a.d.lot)} ${p2(r.o)} del ${fmtDate(a.d.date)}</small>`
     : `<b>${shortName(a.d.lot)} sacó ${p2(r.o)}</b> → vigila el <b>${p2(r.r)}</b> en ${shortName(r.dst)}<small>Desde ${fmtDate(a.d.date)} · hasta ${fmtDate(a.fin)}</small>`}
 function itemAlarma(a){return `<div class="al-item ${a.st}"><span class="al-ic">${a.st==="ok"?"✓":a.st==="act"?"!":"–"}</span><div class="al-txt">${txtAlarma(a)}</div></div>`}
 function bannerAlarmas(){if(MODO==="publico")return bannerPublico();const l=alarmasRecientes();if(!l.length)return "";
@@ -608,7 +625,7 @@ function revisarAlarmas(){if(MODO==="publico")return revisarPublico();if(!web.si
   if(!Array.isArray(vistas)){try{localStorage.setItem(VKEY,JSON.stringify(l.map(clave)))}catch(e){}return}
   const nuevas=l.filter(a=>!vistas.includes(clave(a)));
   nuevas.forEach(a=>{const r=a.r;
-    if(a.st==="ok")avisar("✓ Se cumplió la alarma",`${shortName(r.dst)} sacó ${p2(r.r)} (activó ${shortName(r.src)} ${p2(r.o)})`);
+    if(a.st==="ok")avisar("✓ Se cumplió la alarma",`${shortName(a.hit.lot)} sacó ${p2(a.hit.v??r.r)} (activó ${shortName(r.src)} ${p2(r.o)})`);
     else avisar("🔔 Alarma activada",`${shortName(r.src)} sacó ${p2(r.o)}: vigila el ${p2(r.r)} en ${shortName(r.dst)} hasta ${fmtDate(a.fin)}`)});
   if(nuevas.length)try{localStorage.setItem(VKEY,JSON.stringify([...vistas,...nuevas.map(clave)].slice(-300)))}catch(e){}
 }
@@ -622,8 +639,8 @@ function renderAla(){if(MODO==="publico")return renderAlaPublico();const el=docu
   <div class="card"><p class="label">Mis rutas (${rutas.length})</p>
     <p class="note">Cada ruta: si sale el número de origen, la app vigila el número de respuesta en la otra lotería durante los días que pongas. Debajo: cuántas veces se cumplió en todo el historial y cuánto daría el puro azar.</p>
     ${rutas.map((r,i)=>{const h=evalRuta(r,"0000").filter(a=>a.st!=="act"&&a.dias>0);const ok=h.filter(a=>a.st==="ok").length;
-      const az=h.length?100*h.reduce((s,a)=>s+1-Math.pow(.97,a.dias*lotsDe(r.dst).length),0)/h.length:0;
-      return `<div class="rt"><div class="al-txt"><b>${shortName(r.src)} ${p2(r.o)} → ${shortName(r.dst)} ${p2(r.r)}</b><small>${r.dias} día${r.dias>1?"s":""} · se cumplió ${ok} de ${h.length} (${h.length?(100*ok/h.length).toFixed(0):0} %) · azar ~${az.toFixed(0)} %</small></div><button class="x" type="button" data-delruta="${i}" aria-label="Borrar ruta">Borrar</button></div>`}).join("")}
+      const az=h.length?100*h.reduce((s,a)=>s+1-Math.pow(.97,(a.nd??a.dias*lotsDe(r.dst).length)*(a.r.nums?a.r.nums.length:1)),0)/h.length:0;
+      return `<div class="rt"><div class="al-txt"><b>${nomRuta(r)}</b><small>${r.dias} día${r.dias>1?"s":""} · se cumplió ${ok} de ${h.length} (${h.length?(100*ok/h.length).toFixed(0):0} %) · azar ~${az.toFixed(0)} %</small></div><button class="x" type="button" data-delruta="${i}" aria-label="Borrar ruta">Borrar</button></div>`}).join("")}
   </div>
   <div class="card"><p class="label">Agregar ruta</p>
     <div class="fields5">
