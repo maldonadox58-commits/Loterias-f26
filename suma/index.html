@@ -40,11 +40,12 @@ input.k{font:inherit;font-size:22px;font-weight:800;width:4.2em;padding:6px 10px
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 #sync{font-size:12px;color:var(--mut)}
 </style></head><body><main>
-<div class="top"><div><h1>F-26 <b>Suma</b></h1><p class="sub" id="regla">Seguimiento del N3 de Gana Más del viernes</p></div>
+<div class="top"><div><h1>F-26 <b>Suma</b></h1><p class="sub" id="regla">Seguimiento del N3 de Gana Más</p></div>
 <button class="btn" id="b-k" type="button">Ajuste</button></div>
 <div id="cfg" class="card" hidden><p class="label">¿Cuánto se le suma al N3?</p>
 <div class="pair"><input class="k" id="k" inputmode="numeric" maxlength="2" aria-label="Número a sumar"><button class="btn" id="b-guardar" type="button">Guardar</button></div>
-<p class="note">Se usan los últimos 2 dígitos del resultado, al derecho y al revés (ej.: 99 + 46 = 145 → 45 y 54). Se vigila de sábado a martes en Real, Gana Más, Nacional y Leidsa.</p></div>
+<p class="note">Se usan los últimos 2 dígitos del resultado, al derecho y al revés (ej.: 99 + 46 = 145 → 45 y 54). Se vigilan los 4 días siguientes en Real, Gana Más, Nacional y Leidsa.</p></div>
+<div class="seg" id="capas" role="tablist"><button type="button" data-dia="5">Viernes</button><button type="button" data-dia="4">Jueves</button><button type="button" data-dia="3">Miércoles</button></div>
 <div id="app"><div class="card"><p class="note">Cargando resultados…</p></div></div>
 <p id="sync"></p>
 </main>
@@ -57,7 +58,7 @@ const MES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","di
 const p2=n=>String(n).padStart(2,"0"), rev=n=>+p2(n).split("").reverse().join("");
 const get=(k,d)=>{try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let K=get("suma-k",null), rango=get("suma-rango","2026"), db=new Map(), hist=null;
+let DIA=get("suma-dia",5), K=get("suma-k",null), rango=get("suma-rango","2026"), db=new Map(), hist=null;
 const hoyRD=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santo_Domingo"}).format(new Date());
 const sh=(d,k)=>{const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+k);return x.toISOString().slice(0,10)};
 const dow=d=>new Date(d+"T12:00:00Z").getUTCDay();
@@ -81,12 +82,13 @@ function semana(vie){
     rep={d:d2,tiene,lots:vals}}
   return {vie,n3:n[2],s,nums,dias,primero,completos,pend:!primero&&pend,porLot,porDia,rep};
 }
-function viernes(){const out=[];let d=hoyRD();while(dow(d)!==5)d=sh(d,-1);
+const DLARGO=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+function viernes(){const out=[];let d=hoyRD();while(dow(d)!==DIA)d=sh(d,-1);
   for(let i=0;i<500;i++){if(d<"2018-04-01")break;out.push(d);d=sh(d,-7)}return out}
 
 function render(){
   const el=document.getElementById("app");
-  document.getElementById("regla").textContent=K==null?"Primero diga cuánto sumar":`N3 de Gana Más del viernes + ${K} · sáb a mar`;
+  document.getElementById("regla").textContent=K==null?"Primero diga cuánto sumar":`N3 de Gana Más del ${DLARGO[DIA].toLowerCase()} + ${K} · ${DIAS[(DIA+1)%7]} a ${DIAS[(DIA+4)%7]}`;
   if(K==null){document.getElementById("cfg").hidden=false;el.innerHTML="";return}
   const todas=viernes().map(semana).filter(Boolean);
   if(!todas.length){el.innerHTML=`<div class="card"><p class="note">Sin datos todavía.</p></div>`;return}
@@ -120,7 +122,7 @@ function render(){
       <div class="stat"><b>${Math.round(100*az)} %</b><small>daría el azar</small></div>
       <div class="stat"><b>${conRep.length?Math.round(100*rp/conRep.length):0} %</b><small>se repitió al otro día (${rp}/${conRep.length}) · azar ~${Math.round(100*(1-Math.pow(.97,4)))} %</small></div></div>
     <p class="label" style="margin-top:14px">Por lotería</p>${LOTS.map(([l,t])=>bar(t,comp.filter(x=>x.porLot[l]).length,n,azL)).join("")}
-    <p class="label" style="margin-top:14px">Por día</p>${["Sábado","Domingo","Lunes","Martes"].map((t,i)=>bar(t,comp.filter(x=>x.porDia[i]).length,n,1-Math.pow(.97,4*1.9))).join("")}
+    <p class="label" style="margin-top:14px">Por día</p>${[1,2,3,4].map(i=>DLARGO[(DIA+i)%7]).map((t,i)=>bar(t,comp.filter(x=>x.porDia[i]).length,n,1-Math.pow(.97,4*1.9))).join("")}
     <p class="note">La raya roja marca lo que daría el puro azar. Solo cuentan las semanas con los 16 sorteos completos.</p></div>
   <div class="card"><p class="label">Semanas</p>${todas.filter(x=>x.vie>=desde).slice(0,60).map(x=>`<div class="wk"><span>${fmt(x.vie)}</span><b>${p2(x.n3)}</b><span>${x.nums.map(p2).join(" / ")}</span>${
       x.primero?`<span class="ok">✓ ${LOTS.find(z=>z[0]===x.primero.l)[1]} ${fmt(x.primero.d)}${x.rep&&x.rep.lots.length?" · repitió":""}</span>`:x.pend?`<span class="x">vigilando…</span>`:`<span class="x">no salió</span>`}</div>`).join("")}</div>`;
@@ -128,10 +130,10 @@ function render(){
 }
 function avisar(t,c){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}try{window.F26Android&&F26Android.notificar(t,c)}catch(e){}}
 function avisos(w){const vistos=get("suma-vistos",null),claves=[];
-  claves.push("act-"+w.vie+"-"+K);if(w.primero)claves.push("ok-"+w.vie+"-"+K);if(w.rep&&w.rep.lots.length)claves.push("rep-"+w.vie+"-"+K);
+  const sf="-"+w.vie+"-"+K+"-"+DIA;claves.push("act"+sf);if(w.primero)claves.push("ok"+sf);if(w.rep&&w.rep.lots.length)claves.push("rep"+sf);
   if(!Array.isArray(vistos)){put("suma-vistos",claves);return}
   const nuevas=claves.filter(c=>!vistos.includes(c));
-  nuevas.forEach(c=>{if(c.startsWith("act"))avisar("🔔 Vigilar "+w.nums.map(p2).join(" y "),`Gana Más N3 ${p2(w.n3)} + ${K} · de sábado a martes`);
+  nuevas.forEach(c=>{if(c.startsWith("act"))avisar("🔔 Vigilar "+w.nums.map(p2).join(" y "),`Gana Más N3 ${p2(w.n3)} del ${DLARGO[DIA].toLowerCase()} + ${K} · de ${DLARGO[(DIA+1)%7].toLowerCase()} a ${DLARGO[(DIA+4)%7].toLowerCase()}`);
     else if(c.startsWith("ok"))avisar("✓ Salió el "+p2(w.primero.v),`${LOTS.find(x=>x[0]===w.primero.l)[1]} · ${fmt(w.primero.d)}`);
     else avisar("🔁 Se repitió el "+p2(w.primero.v),`al día siguiente, ${fmt(w.rep.d)}`)});
   if(nuevas.length)put("suma-vistos",[...vistos,...nuevas].slice(-200))}
@@ -147,6 +149,8 @@ async function traer(){
 document.getElementById("b-k").addEventListener("click",()=>{const c=document.getElementById("cfg");c.hidden=!c.hidden;document.getElementById("k").value=K??""});
 document.getElementById("b-guardar").addEventListener("click",()=>{const v=parseInt(document.getElementById("k").value,10);
   if(isNaN(v)||v<0||v>99)return;K=v;put("suma-k",K);put("suma-vistos",null);document.getElementById("cfg").hidden=true;render()});
+const capas=()=>document.querySelectorAll("#capas button").forEach(b=>b.classList.toggle("on",+b.dataset.dia===DIA));capas();
+document.getElementById("capas").addEventListener("click",e=>{const b=e.target.closest("[data-dia]");if(b){DIA=+b.dataset.dia;put("suma-dia",DIA);capas();render()}});
 document.getElementById("app").addEventListener("click",e=>{const b=e.target.closest("[data-r]");if(b){rango=b.dataset.r;put("suma-rango",rango);render()}});
 traer();setInterval(()=>{if(!document.hidden)traer()},60000);
 }
