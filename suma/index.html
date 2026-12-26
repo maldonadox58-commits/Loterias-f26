@@ -83,6 +83,37 @@ function semana(vie){
   return {vie,n3:n[2],s,nums,dias,primero,completos,pend:!primero&&pend,porLot,porDia,rep};
 }
 const DLARGO=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+// ---- Seguimiento estricto: parejas que más respondieron (mié, jue y vie) hasta el corte; desde el corte se miden en limpio.
+const CORTE="2026-12-26", ORIG=[3,4,5];
+const claveP=nums=>[...nums].sort((a,b)=>a-b).map(p2).join("/");
+function origenes(){const out=[];let d=hoyRD();for(let i=0;i<3300&&d>="2018-04-01";i++){if(ORIG.includes(dow(d)))out.push(d);d=sh(d,-1)}return out}
+function detalle(w){const c={lot:{},pos:{},dia:{}};w.dias.forEach((d,i)=>LOTS.forEach(([l])=>{(g(l,d)||[]).forEach((v,p)=>{if(w.nums.includes(v)){c.lot[l]=(c.lot[l]||0)+1;c.pos[p+1]=(c.pos[p+1]||0)+1;c.dia[i+1]=(c.dia[i+1]||0)+1}})}));return c}
+const mejor=o=>{const e=Object.entries(o).sort((a,b)=>b[1]-a[1]);return e.length?e[0]:null};
+function fuertes(){
+  const sem=origenes().map(semana).filter(Boolean),P={};
+  sem.forEach(w=>{if(w.completos!==16)return;const k=claveP(w.nums),x=P[k]||(P[k]={k,nums:w.nums,o:new Set(),n:0,h:0,e:0,lot:{},pos:{},dia:{},fn:0,fh:0});
+    if(w.vie<=CORTE){x.n++;x.o.add(w.n3);x.e+=1-Math.pow(.97,16*w.nums.length);if(w.primero){x.h++;const c=detalle(w);["lot","pos","dia"].forEach(t=>Object.entries(c[t]).forEach(([a,b])=>x[t][a]=(x[t][a]||0)+b))}}
+    else{x.fn++;if(w.primero)x.fh++}});
+  const F=Object.values(P).filter(x=>x.n>=8&&x.h/x.n>=.75).sort((a,b)=>b.h/b.n-a.h/a.n||b.n-a.n);
+  const hoy=hoyRD(),act=sem.filter(w=>w.vie>CORTE||w.dias[3]>=hoy).filter(w=>w.dias[3]>=hoy&&F.some(x=>x.k===claveP(w.nums)));
+  return {F,act};
+}
+const DNOM=["1.er","2.º","3.er","4.º"];
+function txtFuerte(x){const l=mejor(x.lot),p=mejor(x.pos),d=mejor(x.dia);
+  return `más fuerte en ${l?LOTS.find(z=>z[0]===l[0])[1]:"—"}${p?" · N"+p[0]:""}${d?" · "+DNOM[d[0]-1]+" día":""}`}
+function renderFuertes(){
+  const {F,act}=fuertes();
+  const banner=act.map(w=>{const x=F.find(z=>z.k===claveP(w.nums));
+    return `<div class="card" style="border:2px solid var(--gold)"><p class="label">Seguimiento estricto activado</p>
+      <div class="pair"><span class="math">Gana Más ${fmt(w.vie)} N3 <b>${p2(w.n3)}</b> →</span>${w.nums.map(v=>`<span class="ball">${p2(v)}</span>`).join("")}</div>
+      <div class="estado ${w.primero?"":"esp"}">${w.primero?`Salió el ${p2(w.primero.v)} en ${LOTS.find(z=>z[0]===w.primero.l)[1]} · ${fmt(w.primero.d)}`:`Vigilar hasta el ${fmt(w.dias[3])}`}</div>
+      <p class="note">Historial: salió ${x.h} de ${x.n} semanas (${Math.round(100*x.h/x.n)} %, azar ${Math.round(100*x.e/x.n)} %) · ${txtFuerte(x)}</p></div>`}).join("");
+  const lista=`<div class="card"><p class="label">Seguimientos estrictos</p>
+    <p class="note" style="margin:0 0 8px">Parejas que salieron en 75 % o más de sus semanas (mínimo 8) entre 2018 y el ${fmt(CORTE)}, con el N3 de miércoles, jueves o viernes. Se activan solas cuando sale su N3.</p>
+    ${F.map(x=>`<div class="wk" style="grid-template-columns:4.6em 3.6em 1fr"><b>${x.k.replace("/"," / ")}</b><span>N3 ${[...x.o].sort((a,b)=>a-b).map(p2).join(", ")}</span><span><span class="ok">${x.h}/${x.n} · ${Math.round(100*x.h/x.n)} %</span><br><small style="color:var(--mut)">${txtFuerte(x)}${x.fn?` · desde el corte: ${x.fh}/${x.fn}`:""}</small></span></div>`).join("")||'<p class="note">Ninguna pareja llega al 75 % con este número.</p>'}
+    <p class="note">Con tan pocas semanas por pareja, algunas quedan arriba por suerte. La cuenta «desde el corte» es la prueba limpia.</p></div>`;
+  return {banner,lista,act};
+}
 function viernes(){const out=[];let d=hoyRD();while(dow(d)!==DIA)d=sh(d,-1);
   for(let i=0;i<500;i++){if(d<"2018-04-01")break;out.push(d);d=sh(d,-7)}return out}
 
@@ -111,7 +142,8 @@ function render(){
   const azL=n?comp.reduce((a,x)=>a+1-Math.pow(.97,4*x.nums.length),0)/n:0;
   const conRep=comp.filter(x=>x.rep&&x.rep.tiene),rp=conRep.filter(x=>x.rep.lots.length).length;
   const bar=(t,h,tot,e)=>`<div class="bar"><span>${t}</span><i><em style="width:${tot?100*h/tot:0}%"></em><u style="left:${100*e}%"></u></i><span>${h}/${tot} · ${tot?Math.round(100*h/tot):0} %</span></div>`;
-  el.innerHTML=`
+  const FU=renderFuertes();
+  el.innerHTML=FU.banner+`
   <div class="card"><p class="label">Esta semana · ${fmt(w.vie)}</p>
     <div class="pair"><span class="math">N3 <b>${p2(w.n3)}</b> + ${K} = ${w.s} →</span>${w.nums.map(v=>`<span class="ball">${p2(v)}</span>`).join("")}</div>
     ${st}${repTxt}<div style="overflow-x:auto;margin-top:10px">${tabla}</div>
@@ -125,8 +157,8 @@ function render(){
     <p class="label" style="margin-top:14px">Por día</p>${[1,2,3,4].map(i=>DLARGO[(DIA+i)%7]).map((t,i)=>bar(t,comp.filter(x=>x.porDia[i]).length,n,1-Math.pow(.97,4*1.9))).join("")}
     <p class="note">La raya roja marca lo que daría el puro azar. Solo cuentan las semanas con los 16 sorteos completos.</p></div>
   <div class="card"><p class="label">Semanas</p>${todas.filter(x=>x.vie>=desde).slice(0,60).map(x=>`<div class="wk"><span>${fmt(x.vie)}</span><b>${p2(x.n3)}</b><span>${x.nums.map(p2).join(" / ")}</span>${
-      x.primero?`<span class="ok">✓ ${LOTS.find(z=>z[0]===x.primero.l)[1]} ${fmt(x.primero.d)}${x.rep&&x.rep.lots.length?" · repitió":""}</span>`:x.pend?`<span class="x">vigilando…</span>`:`<span class="x">no salió</span>`}</div>`).join("")}</div>`;
-  avisos(w);
+      x.primero?`<span class="ok">✓ ${LOTS.find(z=>z[0]===x.primero.l)[1]} ${fmt(x.primero.d)}${x.rep&&x.rep.lots.length?" · repitió":""}</span>`:x.pend?`<span class="x">vigilando…</span>`:`<span class="x">no salió</span>`}</div>`).join("")}</div>`+FU.lista;
+  avisos(w);avisosF(FU.act);
 }
 function avisar(t,c){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}try{window.F26Android&&F26Android.notificar(t,c)}catch(e){}}
 function avisos(w){const vistos=get("suma-vistos",null),claves=[];
@@ -138,6 +170,11 @@ function avisos(w){const vistos=get("suma-vistos",null),claves=[];
     else avisar("🔁 Se repitió el "+p2(w.primero.v),`al día siguiente, ${fmt(w.rep.d)}`)});
   if(nuevas.length)put("suma-vistos",[...vistos,...nuevas].slice(-200))}
 
+function avisosF(act){const v=get("suma-vistosF",null),c=[];act.forEach(w=>{c.push("a"+w.vie+K);if(w.primero)c.push("o"+w.vie+K)});
+  if(!Array.isArray(v)){put("suma-vistosF",c);return}
+  c.filter(x=>!v.includes(x)).forEach(x=>{const w=act.find(z=>x.slice(1,11)===z.vie);if(!w)return;
+    if(x[0]==="a")avisar("⭐ Seguimiento estricto: "+w.nums.map(p2).join(" y "),`Gana Más N3 ${p2(w.n3)} · hasta el ${fmt(w.dias[3])}`);else avisar("⭐ Salió el "+p2(w.primero.v),`${LOTS.find(z=>z[0]===w.primero.l)[1]} · ${fmt(w.primero.d)}`)});
+  put("suma-vistosF",[...v,...c.filter(x=>!v.includes(x))].slice(-200))}
 async function bajar(u,fresco){const r=await fetch(fresco?u+"?t="+Date.now():u,{cache:fresco?"no-store":"default"});if(!r.ok)throw new Error(r.status);return r.json()}
 function meter(j,m){(j.draws||[]).forEach(v=>{if(v&&Array.isArray(v.n)&&v.n.length===3)m.set(v.lot+"_"+v.date,v.n.map(Number))});return m}
 async function traer(){
